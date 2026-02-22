@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GBF 动画播放器演示</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="loading-overlay" id="loading">
+        <div class="spinner"></div>
+        <p>加载中...</p>
+    </div>
+
+    <header>
+        <h1>GBF 动画播放器</h1>
+        <p>独立动画播放模块 - 支持手动上传文件</p>
+    </header>
+
+    <main class="main-container">
+        <!-- Canvas 区域 -->
+        <div class="canvas-wrapper">
+            <canvas id="animCanvas" width="600" height="600"></canvas>
+        </div>
+
+        <!-- 信息栏 -->
+        <div class="info-bar">
+            <span class="badge">
+                <span class="dot" id="statusDot"></span>
+                <span id="statusText">就绪</span>
+            </span>
+            <span>当前动画: <span class="current-anim" id="currentAnim">-</span></span>
+            <span id="fpsDisplay">FPS: 30</span>
+            <span>时长: <span id="durationDisplay">-</span></span>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="control-panel">
+            <h3>基础控制</h3>
+            <div class="btn-row">
+                <button class="btn" id="btnPlay" disabled>播放</button>
+                <button class="btn" id="btnPause" disabled>暂停</button>
+                <button class="btn" id="btnResume" disabled>恢复</button>
+                <button class="btn" id="btnStop" disabled>停止</button>
+            </div>
+        </div>
+
+        <!-- 速度控制 -->
+        <div class="control-panel">
+            <h3>播放速度</h3>
+            <div class="slider-row">
+                <input type="range" id="speedSlider" min="0.1" max="3" step="0.1" value="1" disabled>
+                <span class="speed-val" id="speedVal">1.0x</span>
+            </div>
+        </div>
+
+        <!-- 缩放控制 -->
+        <div class="control-panel">
+            <h3>缩放</h3>
+            <div class="slider-row">
+                <input type="range" id="scaleSlider" min="0.2" max="2" step="0.1" value="0.4" disabled>
+                <span class="speed-val" id="scaleVal">0.4x</span>
+            </div>
+        </div>
+
+        <!-- 自动播放 -->
+        <div class="control-panel">
+            <h3>自动播放</h3>
+            <div class="btn-row">
+                <button class="btn btn-auto" id="btnAuto" disabled>开始自动播放</button>
+                <label>间隔(秒): </label>
+                <input type="number" id="intervalInput" value="3" min="1" max="10" style="width: 60px;" disabled>
+            </div>
+        </div>
+
+        <!-- 资源上传 -->
+        <div class="control-panel">
+            <h3>上传资源文件</h3>
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📁</div>
+                <p>拖拽文件到这里或点击选择</p>
+                <p class="hint">支持 .png 图片和 .js 动画文件（可多选）</p>
+            </div>
+            <div class="upload-row">
+                <div class="file-input-wrapper">
+                    <label>图片文件 (.png)</label>
+                    <input type="file" id="imageFiles" accept=".png,image/png" multiple>
+                    <div class="file-list" id="imageFileList">
+                        <span class="file-name empty">未选择</span>
+                    </div>
+                </div>
+                <div class="file-input-wrapper">
+                    <label>动画文件 (.js)</label>
+                    <input type="file" id="jsFile" accept=".js">
+                    <span class="file-name" id="jsFileName">未选择</span>
+                </div>
+            </div>
+            <p class="hint">提示: 双击上传区域可清除已选文件</p>
+            <button class="btn btn-primary btn-full" id="btnLoad" disabled>加载动画</button>
+        </div>
+
+        <!-- 动画列表 -->
+        <div class="control-panel">
+            <h3>动画列表 <span id="animCount">(0)</span></h3>
+            <div class="btn-grid" id="animList">
+                <p class="hint">加载资源后显示可用动画</p>
+            </div>
+        </div>
+
+        <!-- 工具 -->
+        <div class="control-panel">
+            <h3>工具</h3>
+            <div class="btn-row">
+                <button class="btn" id="btnScreenshot" disabled>截图</button>
+                <button class="btn" id="btnReset" disabled>重置</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 控制台输出 -->
+    <div class="console-panel">
+        <h3>控制台</h3>
+        <div class="console-output" id="consoleOutput"></div>
+    </div>
+
+    <!-- CreateJS 库 -->
+    <script src="createjs.js"></script>
+    <!-- 播放器模块 -->
+    <script src="gbf-player.js"></script>
+    <!-- 演示脚本 -->
+    <script src="demo.js"></script>
+</body>
+</html>
