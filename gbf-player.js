@@ -48,6 +48,57 @@
     // 尝试立刻应用修复，或在此后的某个时刻应用
     applyCreateJSFix();
 
+    // 兼容 Adobe Animate 导出中对 require(["lib/sound"], cb) 的调用。
+    // 在纯浏览器环境（无 RequireJS）下提供最小 no-op shim，避免帧脚本抛错中断动画。
+    function ensureRequireShim() {
+        if (typeof global.require === 'function') {
+            return;
+        }
+
+        const soundModule = {
+            play: function () { },
+            stop: function () { },
+            pause: function () { },
+            resume: function () { }
+        };
+
+        const shimRequire = function (deps, callback) {
+            if (typeof deps === 'function') {
+                deps();
+                return;
+            }
+
+            if (Array.isArray(deps)) {
+                const modules = deps.map(function (dep) {
+                    if (typeof dep === 'string' && (dep === 'lib/sound' || dep.endsWith('/sound'))) {
+                        return soundModule;
+                    }
+                    return {};
+                });
+
+                if (typeof callback === 'function') {
+                    callback.apply(null, modules);
+                }
+                return;
+            }
+
+            if (typeof callback === 'function') {
+                callback({});
+            }
+        };
+
+        shimRequire.config = function () {
+            return shimRequire;
+        };
+        shimRequire.toUrl = function (path) {
+            return path;
+        };
+
+        global.require = shimRequire;
+    }
+
+    ensureRequireShim();
+
     // 动画常量
     const ANIMATIONS = {
         WAIT: "wait",
@@ -355,9 +406,10 @@
             // 匹配 initialize(b.xxx) 或 initialize(c.xxx) 模式
             // b 通常是 images 对象
             const regex = /initialize\([a-z]\.([a-zA-Z0-9_]+)\)/g;
-            let match;
-            while ((match = regex.exec(jsContent)) !== null) {
+            let match = regex.exec(jsContent);
+            while (match !== null) {
                 keys.add(match[1]);
+                match = regex.exec(jsContent);
             }
             return Array.from(keys);
         }

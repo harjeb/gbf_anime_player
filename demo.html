@@ -38,10 +38,10 @@
         <div class="control-panel">
             <h3>基础控制</h3>
             <div class="btn-row">
-                <button class="btn" id="btnPlay" disabled>播放</button>
-                <button class="btn" id="btnPause" disabled>暂停</button>
-                <button class="btn" id="btnResume" disabled>恢复</button>
-                <button class="btn" id="btnStop" disabled>停止</button>
+                <button type="button" class="btn" id="btnPlay" disabled>播放</button>
+                <button type="button" class="btn" id="btnPause" disabled>暂停</button>
+                <button type="button" class="btn" id="btnResume" disabled>恢复</button>
+                <button type="button" class="btn" id="btnStop" disabled>停止</button>
             </div>
         </div>
 
@@ -67,7 +67,7 @@
         <div class="control-panel">
             <h3>自动播放</h3>
             <div class="btn-row">
-                <button class="btn btn-auto" id="btnAuto" disabled>开始自动播放</button>
+                <button type="button" class="btn btn-auto" id="btnAuto" disabled>开始自动播放</button>
                 <label>间隔(秒): </label>
                 <input type="number" id="intervalInput" value="3" min="1" max="10" style="width: 60px;" disabled>
             </div>
@@ -96,7 +96,7 @@
                 </div>
             </div>
             <p class="hint">提示: 双击上传区域可清除已选文件</p>
-            <button class="btn btn-primary btn-full" id="btnLoad" disabled>加载动画</button>
+            <button type="button" class="btn btn-primary btn-full" id="btnLoad" disabled>加载动画</button>
         </div>
 
         <!-- 动画列表 -->
@@ -111,8 +111,10 @@
         <div class="control-panel">
             <h3>工具</h3>
             <div class="btn-row">
-                <button class="btn" id="btnScreenshot" disabled>截图</button>
-                <button class="btn" id="btnReset" disabled>重置</button>
+                <button type="button" class="btn" id="btnScreenshot" disabled>截图</button>
+                <button type="button" class="btn" id="btnReset" disabled>重置</button>
+                <button type="button" class="btn" id="btnDumpBones" disabled>导出骨骼日志</button>
+                <button type="button" class="btn" id="btnDumpBonesAll" disabled>导出全部骨骼日志</button>
             </div>
         </div>
     </main>

@@ -45,7 +45,9 @@
         btnStop: document.getElementById('btnStop'),
         btnAuto: document.getElementById('btnAuto'),
         btnScreenshot: document.getElementById('btnScreenshot'),
-        btnReset: document.getElementById('btnReset')
+        btnReset: document.getElementById('btnReset'),
+        btnDumpBones: document.getElementById('btnDumpBones'),
+        btnDumpBonesAll: document.getElementById('btnDumpBonesAll')
     };
 
     // 控制台输出
@@ -75,11 +77,15 @@
             elements.btnAuto,
             elements.btnScreenshot,
             elements.btnReset,
+            elements.btnDumpBones,
+            elements.btnDumpBonesAll,
             elements.speedSlider,
             elements.scaleSlider,
             elements.intervalInput
         ];
-        controls.forEach(el => el.disabled = !enabled);
+        controls.forEach(el => {
+            el.disabled = !enabled;
+        });
     }
 
     // 更新加载按钮状态
@@ -151,6 +157,224 @@
         }
     }
 
+    /**
+     * 导出骨骼日志：遍历 CreateJS 显示树，记录每个叶子节点（Bitmap）
+     * 在当前动画每一帧的全局变换。输出为 JSON 文件供对比。
+     */
+    function downloadJson(data, filename) {
+        const jsonStr = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function captureBoneLog(animName, options = {}) {
+        if (!player || !player.npc) {
+            return null;
+        }
+
+        const npcName = player.npcName;
+        const shouldBuildLookup = options.buildLookup !== false;
+
+        if (shouldBuildLookup || !_bitmapLookup) {
+            buildBitmapLookup();
+        }
+
+        createjs.Ticker.removeEventListener('tick', player.stage);
+
+        try {
+            // 重新创建干净实例，设置 1:1 缩放和原点位置以获取原始坐标
+            player._recreate();
+            player.exportRoot.x = 0;
+            player.exportRoot.y = 0;
+            player.exportRoot.scaleX = 1;
+            player.exportRoot.scaleY = 1;
+            player.npc.gotoAndPlay(animName);
+
+            const animKey = npcName + '_' + animName;
+            const animClip = player.npc[animKey] || player.npc[animName];
+            const totalFrames = animClip ? (animClip.totalFrames || 60) : 60;
+
+            const result = {
+                animation: animName,
+                npc: npcName,
+                totalFrames: totalFrames,
+                fps: 30,
+                frames: {}
+            };
+
+            for (let frame = 0; frame < totalFrames; frame++) {
+                player.stage.update();
+                const frameData = {};
+                collectBoneTransforms(player.exportRoot, '', frameData, npcName);
+                result.frames[frame] = frameData;
+            }
+
+            return result;
+        } finally {
+            // 恢复播放位置和缩放
+            if (player.exportRoot) {
+                player.exportRoot.x = player.options.centerX;
+                player.exportRoot.y = player.options.centerY;
+                player.exportRoot.scaleX = player._scaling;
+                player.exportRoot.scaleY = player._scaling;
+            }
+            createjs.Ticker.addEventListener('tick', player.stage);
+        }
+    }
+
+    function dumpBoneLog() {
+        if (!player || !player.npc || !player.currentAnimation) {
+            log('请先播放一个动画', 'error');
+            return;
+        }
+
+        const animName = player.currentAnimation;
+        const npcName = player.npcName;
+        log(`开始导出骨骼日志: ${animName}`, 'info');
+
+        const result = captureBoneLog(animName, { buildLookup: true });
+        if (!result) {
+            log('导出失败：无法获取骨骼数据', 'error');
+            return;
+        }
+
+        downloadJson(result, `bone_log_js_${npcName}_${animName}.json`);
+
+        // 恢复当前动画播放
+        player.play(animName);
+        log(`骨骼日志已导出: ${Object.keys(result.frames).length} 帧`, 'success');
+    }
+
+    function dumpAllBoneLogs() {
+        if (!player || !player.npc) {
+            log('请先加载动画', 'error');
+            return;
+        }
+
+        const npcName = player.npcName;
+        const animations = player.getAnimationList();
+        if (!animations || animations.length === 0) {
+            log('没有可导出的动画', 'error');
+            return;
+        }
+
+        const previousAnim = player.currentAnimation;
+        log(`开始导出全部骨骼日志: ${animations.length} 个动画`, 'info');
+
+        buildBitmapLookup();
+
+        const allResult = {
+            npc: npcName,
+            fps: 30,
+            exportedAt: new Date().toISOString(),
+            animationCount: animations.length,
+            animations: {}
+        };
+
+        for (const animName of animations) {
+            const result = captureBoneLog(animName, { buildLookup: false });
+            if (result) {
+                allResult.animations[animName] = {
+                    totalFrames: result.totalFrames,
+                    frames: result.frames
+                };
+            }
+        }
+
+        downloadJson(allResult, `bone_log_js_${npcName}_all_animations.json`);
+
+        if (previousAnim) {
+            player.play(previousAnim);
+        }
+
+        log(`全部骨骼日志已导出: ${Object.keys(allResult.animations).length}/${animations.length} 个动画`, 'success');
+    }
+
+    /**
+     * 递归遍历 CreateJS 显示对象树，收集 Bitmap 叶子节点的全局变换。
+     * 使用 sourceRect 来识别骨骼部件名称。
+     */
+    function collectBoneTransforms(displayObj, path, frameData, npcName) {
+        if (!displayObj) return;
+
+        if (displayObj instanceof createjs.Bitmap && displayObj.sourceRect) {
+            const mtx = displayObj.getConcatenatedMatrix();
+            if (mtx) {
+                const a = mtx.a, b = mtx.b, c = mtx.c, d = mtx.d;
+                // 用 sourceRect 作为唯一标识
+                const sr = displayObj.sourceRect;
+                const rectKey = sr.x + ',' + sr.y + ',' + sr.width + ',' + sr.height;
+                // 尝试从 lib 中查找对应的类名
+                const boneName = findBitmapClassName(displayObj) || ('bitmap_' + rectKey);
+                // 如果同名骨骼已存在（多个实例），加后缀
+                let finalName = boneName;
+                let suffix = 2;
+                while (frameData[finalName]) {
+                    finalName = boneName + '_#' + suffix;
+                    suffix++;
+                }
+                frameData[finalName] = {
+                    x: r6(mtx.tx), y: r6(mtx.ty),
+                    scaleX: r6(Math.sqrt(a*a + b*b)),
+                    scaleY: r6(Math.sqrt(c*c + d*d)),
+                    rotation: r6(Math.atan2(b, a) * 180 / Math.PI),
+                    alpha: r6(displayObj.getConcatenatedDisplayProps().alpha),
+                    visible: displayObj.visible && !displayObj._off,
+                    regX: displayObj.regX || 0,
+                    regY: displayObj.regY || 0,
+                    sourceRect: rectKey
+                };
+            }
+            return;
+        }
+
+        if (displayObj.children) {
+            for (let i = 0; i < displayObj.children.length; i++) {
+                const child = displayObj.children[i];
+                const childPath = child.name || ('child_' + i);
+                collectBoneTransforms(child, childPath, frameData, npcName);
+            }
+        }
+    }
+
+    /**
+     * 尝试从 lib 中查找 Bitmap 对象对应的类名。
+     * 通过比较 sourceRect 来匹配。使用缓存的查找表。
+     */
+    let _bitmapLookup = null;
+
+    function buildBitmapLookup() {
+        _bitmapLookup = {};
+        if (!window.lib) return;
+        for (const key in window.lib) {
+            try {
+                const cls = window.lib[key];
+                if (cls && cls.prototype instanceof createjs.Bitmap) {
+                    const tmp = new cls();
+                    if (tmp.sourceRect) {
+                        const sr = tmp.sourceRect;
+                        const rectKey = sr.x + ',' + sr.y + ',' + sr.width + ',' + sr.height;
+                        _bitmapLookup[rectKey] = key;
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+        log(`构建 Bitmap 查找表: ${Object.keys(_bitmapLookup).length} 个部件`, 'info');
+    }
+
+    function findBitmapClassName(bitmap) {
+        if (!bitmap.sourceRect || !_bitmapLookup) return null;
+        const sr = bitmap.sourceRect;
+        return _bitmapLookup[sr.x + ',' + sr.y + ',' + sr.width + ',' + sr.height] || null;
+    }
+
+    function r6(v) { return Math.round(v * 1000000) / 1000000; }
+
     // 渲染动画列表
     function renderAnimList() {
         if (!player) return;
@@ -187,7 +411,9 @@
         }
 
         // 更新按钮状态
-        document.querySelectorAll('#animList .btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#animList .btn').forEach(b => {
+            b.classList.remove('active');
+        });
         if (btnElement) {
             btnElement.classList.add('active');
         }
@@ -464,6 +690,23 @@
                 }
                 log('已重置', 'info');
             }
+        });
+
+        // 导出骨骼日志
+        elements.btnDumpBones.addEventListener('click', () => {
+            if (!player || !player.npc) {
+                log('请先加载动画', 'error');
+                return;
+            }
+            dumpBoneLog();
+        });
+
+        elements.btnDumpBonesAll.addEventListener('click', () => {
+            if (!player || !player.npc) {
+                log('请先加载动画', 'error');
+                return;
+            }
+            dumpAllBoneLogs();
         });
     }
 
